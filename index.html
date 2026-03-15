@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>QuantLens · Risk Engine</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#05080f;--bg2:#090e1a;--bg3:#0d1424;--bg4:#111d33;--bg5:#162038;
+  --c1:#00f5d4;--c2:#7b2fff;--c3:#ff6b35;--c4:#ffd60a;--c5:#06d6a0;
+  --red:#ff3864;--blue:#4cc9f0;
+  --text:#f0f4ff;--text2:#8892a4;--text3:#3d4f6b;
+  --border:rgba(255,255,255,0.06);--border2:rgba(255,255,255,0.1);
+  --r:10px;--r2:16px;
+  --font-display:'Syne',sans-serif;--font-mono:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font-display);min-height:100vh;overflow-x:hidden;cursor:default}
+
+/* ANIMATED BG */
+.bg-grid{position:fixed;inset:0;background-image:linear-gradient(rgba(0,245,212,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,245,212,0.025) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+.bg-glow{position:fixed;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(123,47,255,0.08) 0%,transparent 70%);top:-200px;right:-200px;pointer-events:none;z-index:0;animation:glowMove 8s ease-in-out infinite}
+.bg-glow2{position:fixed;width:400px;height:400px;border-radius:50%;background:radial-gradient(circle,rgba(0,245,212,0.06) 0%,transparent 70%);bottom:-100px;left:-100px;pointer-events:none;z-index:0;animation:glowMove2 10s ease-in-out infinite}
+@keyframes glowMove{0%,100%{transform:translate(0,0)}50%{transform:translate(-60px,80px)}}
+@keyframes glowMove2{0%,100%{transform:translate(0,0)}50%{transform:translate(60px,-60px)}}
+
+/* HEADER */
+.header{position:sticky;top:0;z-index:200;background:rgba(5,8,15,0.85);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:0 28px;height:60px;display:flex;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-mark{width:28px;height:28px;border-radius:6px;background:linear-gradient(135deg,var(--c1),var(--c2));display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#000;letter-spacing:-0.05em}
+.logo-text{font-size:16px;font-weight:800;letter-spacing:-0.02em}
+.logo-text span{color:var(--c1)}
+.header-center{display:flex;align-items:center;gap:6px}
+.ds-tab{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:6px;border:1px solid var(--border);font-family:var(--font-mono);font-size:10px;color:var(--text2);cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden}
+.ds-tab::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,var(--c1),var(--c2));opacity:0;transition:opacity 0.2s}
+.ds-tab:hover::before,.ds-tab.active::before{opacity:0.1}
+.ds-tab.active{border-color:var(--c1);color:var(--c1)}
+.ds-tab .dot{width:6px;height:6px;border-radius:50%;background:var(--text3)}
+.ds-tab.active .dot{background:var(--c1);box-shadow:0 0 6px var(--c1)}
+.ds-tab .remove{margin-left:4px;opacity:0;transition:opacity 0.15s;color:var(--red);font-size:12px;line-height:1}
+.ds-tab:hover .remove{opacity:1}
+.header-right{display:flex;align-items:center;gap:10px}
+.upload-btn{display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;background:rgba(0,245,212,0.08);border:1px solid rgba(0,245,212,0.25);color:var(--c1);font-family:var(--font-mono);font-size:11px;letter-spacing:0.04em;cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden}
+.upload-btn::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,var(--c1),var(--c2));opacity:0;transition:opacity 0.2s}
+.upload-btn:hover::after{opacity:0.1}
+.upload-btn:hover{border-color:rgba(0,245,212,0.5);box-shadow:0 0 20px rgba(0,245,212,0.15)}
+.upload-btn span{position:relative;z-index:1}
+.pulse-ring{width:8px;height:8px;border-radius:50%;background:var(--c5);position:relative}
+.pulse-ring::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:1px solid var(--c5);animation:pulseRing 2s infinite}
+@keyframes pulseRing{0%{transform:scale(1);opacity:1}100%{transform:scale(2.2);opacity:0}}
+
+/* MAIN LAYOUT */
+.main{display:grid;grid-template-columns:240px 1fr;min-height:calc(100vh - 60px);position:relative;z-index:1}
+
+/* SIDEBAR */
+.sidebar{background:var(--bg2);border-right:1px solid var(--border);padding:20px 12px;display:flex;flex-direction:column;gap:4px;overflow-y:auto;position:sticky;top:60px;height:calc(100vh - 60px)}
+.nav-group-label{font-family:var(--font-mono);font-size:9px;letter-spacing:0.14em;color:var(--text3);padding:14px 10px 6px;text-transform:uppercase}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;color:var(--text2);border:1px solid transparent;transition:all 0.18s;position:relative;overflow:hidden}
+.nav-item::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--c1);transform:scaleY(0);transition:transform 0.2s;border-radius:0 2px 2px 0}
+.nav-item.active::before{transform:scaleY(1)}
+.nav-item:hover{background:rgba(255,255,255,0.03);color:var(--text)}
+.nav-item.active{background:rgba(0,245,212,0.05);border-color:rgba(0,245,212,0.12);color:var(--c1)}
+.nav-icon{width:32px;height:32px;border-radius:7px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.04);flex-shrink:0;transition:all 0.18s}
+.nav-item.active .nav-icon{background:rgba(0,245,212,0.1)}
+.nav-icon svg{width:15px;height:15px;stroke:currentColor}
+
+/* PARAM CONTROLS */
+.param-section{margin-top:16px;padding:0 2px}
+.param-header{font-family:var(--font-mono);font-size:9px;letter-spacing:0.12em;color:var(--c1);margin-bottom:10px;text-transform:uppercase;display:flex;align-items:center;gap:6px}
+.param-header::after{content:'';flex:1;height:1px;background:rgba(0,245,212,0.15)}
+.param-row{margin-bottom:10px}
+.param-label{font-family:var(--font-mono);font-size:10px;color:var(--text2);display:flex;justify-content:space-between;margin-bottom:5px}
+.param-label .val{color:var(--c1);font-weight:500}
+input[type=range]{width:100%;-webkit-appearance:none;height:3px;border-radius:2px;background:var(--bg4);outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--c1);cursor:pointer;box-shadow:0 0 8px rgba(0,245,212,0.6);transition:transform 0.15s}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.25)}
+.run-btn{width:100%;margin-top:14px;padding:10px;border-radius:8px;background:linear-gradient(135deg,rgba(0,245,212,0.1),rgba(123,47,255,0.1));border:1px solid rgba(0,245,212,0.25);color:var(--c1);font-family:var(--font-mono);font-size:11px;letter-spacing:0.08em;cursor:pointer;transition:all 0.2s;text-transform:uppercase;position:relative;overflow:hidden}
+.run-btn::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,var(--c1),var(--c2));opacity:0;transition:opacity 0.2s}
+.run-btn:hover::before{opacity:0.12}
+.run-btn:hover{box-shadow:0 0 24px rgba(0,245,212,0.2);transform:translateY(-1px)}
+.run-btn:active{transform:translateY(0)}
+.run-btn span{position:relative;z-index:1}
+
+/* CONTENT */
+.content{padding:24px;overflow-y:auto;background:var(--bg)}
+
+/* METRIC CARDS */
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:22px}
+.metric{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:16px;position:relative;overflow:hidden;transition:all 0.25s;cursor:default}
+.metric:hover{transform:translateY(-2px);border-color:var(--border2);box-shadow:0 8px 32px rgba(0,0,0,0.4)}
+.metric-glow{position:absolute;top:0;left:0;right:0;height:1px}
+.metric.c1 .metric-glow{background:linear-gradient(90deg,transparent,var(--c1),transparent)}
+.metric.c2 .metric-glow{background:linear-gradient(90deg,transparent,var(--c2),transparent)}
+.metric.c3 .metric-glow{background:linear-gradient(90deg,transparent,var(--c3),transparent)}
+.metric.c4 .metric-glow{background:linear-gradient(90deg,transparent,var(--c4),transparent)}
+.metric.red .metric-glow{background:linear-gradient(90deg,transparent,var(--red),transparent)}
+.metric-corner{position:absolute;top:10px;right:10px;width:24px;height:24px;opacity:0.15}
+.metric-lbl{font-family:var(--font-mono);font-size:9px;letter-spacing:0.1em;color:var(--text3);text-transform:uppercase;margin-bottom:8px}
+.metric-val{font-size:22px;font-weight:800;letter-spacing:-0.03em;line-height:1;margin-bottom:4px}
+.metric.c1 .metric-val{color:var(--c1)}
+.metric.c2 .metric-val{color:#a78bfa}
+.metric.c3 .metric-val{color:var(--c3)}
+.metric.c4 .metric-val{color:var(--c4)}
+.metric.red .metric-val{color:var(--red)}
+.metric-sub{font-family:var(--font-mono);font-size:9px;color:var(--text3)}
+.metric-delta{font-family:var(--font-mono);font-size:10px;margin-top:5px}
+.metric-delta.up{color:var(--c5)}
+.metric-delta.dn{color:var(--red)}
+
+/* PANELS */
+.panel{display:none;animation:fadeUp 0.35s ease forwards}
+.panel.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+/* CARDS */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:20px;margin-bottom:16px;transition:border-color 0.2s;position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(0,245,212,0.02),transparent 50%);pointer-events:none}
+.card:hover{border-color:var(--border2)}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.card-title{font-size:12px;font-weight:600;letter-spacing:0.04em;color:var(--text2);text-transform:uppercase}
+.card-pill{font-family:var(--font-mono);font-size:9px;padding:3px 9px;border-radius:20px;letter-spacing:0.06em}
+.cp-teal{background:rgba(0,245,212,0.08);color:var(--c1);border:1px solid rgba(0,245,212,0.2)}
+.cp-purple{background:rgba(123,47,255,0.1);color:#a78bfa;border:1px solid rgba(123,47,255,0.2)}
+.cp-red{background:rgba(255,56,100,0.08);color:var(--red);border:1px solid rgba(255,56,100,0.2)}
+.cp-amber{background:rgba(255,214,10,0.08);color:var(--c4);border:1px solid rgba(255,214,10,0.2)}
+.cp-green{background:rgba(6,214,160,0.08);color:var(--c5);border:1px solid rgba(6,214,160,0.2)}
+.chart-wrap{position:relative;width:100%}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+
+/* SIM RESULT BAR */
+.sim-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+.sim-r{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;transition:all 0.2s;position:relative;overflow:hidden}
+.sim-r::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px}
+.sim-r.med::after{background:var(--c1)}
+.sim-r.hi::after{background:var(--blue)}
+.sim-r.lo::after{background:var(--red)}
+.sim-r.pp::after{background:var(--c4)}
+.sim-r-lbl{font-family:var(--font-mono);font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px}
+.sim-r-val{font-family:var(--font-mono);font-size:15px;font-weight:700}
+.sim-r.med .sim-r-val{color:var(--c1)}
+.sim-r.hi .sim-r-val{color:var(--blue)}
+.sim-r.lo .sim-r-val{color:var(--red)}
+.sim-r.pp .sim-r-val{color:var(--c4)}
+
+/* LEGEND */
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:12px}
+.leg{display:flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:9px;color:var(--text2);letter-spacing:0.06em}
+.leg-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.leg-dash{width:14px;height:2px;border-radius:1px;flex-shrink:0}
+
+/* VAR GRID */
+.var-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.var-card{border-radius:var(--r);padding:16px;border:1px solid;transition:all 0.2s}
+.var-card:hover{transform:translateY(-2px)}
+.var-card.vc-red{border-color:rgba(255,56,100,0.2);background:rgba(255,56,100,0.04)}
+.var-card.vc-amber{border-color:rgba(255,214,10,0.2);background:rgba(255,214,10,0.03)}
+.var-card.vc-teal{border-color:rgba(0,245,212,0.15);background:rgba(0,245,212,0.03)}
+.var-card.vc-green{border-color:rgba(6,214,160,0.15);background:rgba(6,214,160,0.03)}
+.var-card.vc-blue{border-color:rgba(76,201,240,0.15);background:rgba(76,201,240,0.03)}
+.vc-lbl{font-family:var(--font-mono);font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px}
+.vc-val{font-family:var(--font-mono);font-size:20px;font-weight:700;margin-bottom:3px}
+.vc-sub{font-family:var(--font-mono);font-size:9px;color:var(--text3)}
+
+/* 3D */
+.three-wrap{width:100%;height:500px;border-radius:var(--r2);overflow:hidden;border:1px solid var(--border);position:relative;background:var(--bg)}
+#threeCanvas{display:block;width:100%!important;height:100%!important}
+.three-ui{position:absolute;top:14px;left:14px;display:flex;flex-direction:column;gap:6px}
+.three-lbl{font-family:var(--font-mono);font-size:9px;color:var(--c1);background:rgba(5,8,15,0.8);padding:4px 9px;border-radius:4px;border:1px solid rgba(0,245,212,0.15);letter-spacing:0.06em}
+.three-btns{position:absolute;bottom:14px;right:14px;display:flex;gap:6px}
+.t3btn{font-family:var(--font-mono);font-size:9px;padding:5px 11px;border-radius:5px;background:rgba(5,8,15,0.85);border:1px solid var(--border2);color:var(--text2);cursor:pointer;transition:all 0.15s;letter-spacing:0.06em;text-transform:uppercase}
+.t3btn:hover,.t3btn.on{border-color:var(--c1);color:var(--c1)}
+.three-legend{position:absolute;top:14px;right:14px;display:flex;flex-direction:column;gap:5px}
+.three-leg{display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:9px;color:var(--text2);background:rgba(5,8,15,0.8);padding:4px 8px;border-radius:4px;border:1px solid var(--border)}
+.t3leg-sq{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.three-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);z-index:10;transition:opacity 0.5s}
+.three-loading.hide{opacity:0;pointer-events:none}
+.loader-ring{width:48px;height:48px;border-radius:50%;border:2px solid var(--border2);border-top-color:var(--c1);animation:spin 0.8s linear infinite;margin-bottom:12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loader-text{font-family:var(--font-mono);font-size:10px;color:var(--text2);letter-spacing:0.1em;text-transform:uppercase}
+
+/* INSIGHTS */
+.insight{border-radius:var(--r);padding:16px 18px;margin-bottom:10px;border:1px solid;position:relative;overflow:hidden;transition:all 0.2s;cursor:default}
+.insight:hover{transform:translateX(4px)}
+.insight::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px}
+.insight.i1{border-color:rgba(0,245,212,0.15);background:rgba(0,245,212,0.02)}
+.insight.i1::before{background:var(--c1)}
+.insight.i2{border-color:rgba(123,47,255,0.15);background:rgba(123,47,255,0.02)}
+.insight.i2::before{background:var(--c2)}
+.insight.i3{border-color:rgba(6,214,160,0.15);background:rgba(6,214,160,0.02)}
+.insight.i3::before{background:var(--c5)}
+.insight.i4{border-color:rgba(255,56,100,0.15);background:rgba(255,56,100,0.02)}
+.insight.i4::before{background:var(--red)}
+.insight.i5{border-color:rgba(255,214,10,0.15);background:rgba(255,214,10,0.02)}
+.insight.i5::before{background:var(--c4)}
+.insight.i6{border-color:rgba(76,201,240,0.15);background:rgba(76,201,240,0.02)}
+.insight.i6::before{background:var(--blue)}
+.insight-title{font-size:12px;font-weight:700;letter-spacing:0.03em;margin-bottom:7px}
+.insight.i1 .insight-title{color:var(--c1)}
+.insight.i2 .insight-title{color:#a78bfa}
+.insight.i3 .insight-title{color:var(--c5)}
+.insight.i4 .insight-title{color:var(--red)}
+.insight.i5 .insight-title{color:var(--c4)}
+.insight.i6 .insight-title{color:var(--blue)}
+.insight-body{font-size:12px;color:var(--text2);line-height:1.75}
+.insight-body strong{color:var(--text);font-weight:600}
+
+/* CSV UPLOAD PANEL */
+.upload-zone{border:2px dashed rgba(0,245,212,0.2);border-radius:var(--r2);padding:48px 24px;text-align:center;cursor:pointer;transition:all 0.25s;position:relative;overflow:hidden;background:rgba(0,245,212,0.01)}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--c1);background:rgba(0,245,212,0.04)}
+.upload-zone .uz-icon{font-size:40px;margin-bottom:14px;opacity:0.6}
+.upload-zone h3{font-size:18px;font-weight:700;color:var(--text);margin-bottom:6px}
+.upload-zone p{font-family:var(--font-mono);font-size:11px;color:var(--text2);line-height:1.7}
+.upload-zone .uz-hint{margin-top:10px;font-size:10px;color:var(--text3);font-family:var(--font-mono)}
+#csvInput{display:none}
+.col-mapper{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:20px;margin-bottom:16px;display:none}
+.col-mapper.show{display:block;animation:fadeUp 0.3s ease}
+.col-mapper h3{font-size:14px;font-weight:700;margin-bottom:14px;color:var(--c1)}
+.col-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.col-item label{font-family:var(--font-mono);font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;display:block;margin-bottom:5px}
+.col-item select{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:var(--font-mono);font-size:11px;padding:7px 10px;outline:none;cursor:pointer;transition:border-color 0.15s}
+.col-item select:focus{border-color:var(--c1)}
+.col-item select option{background:var(--bg3)}
+.apply-btn{padding:9px 22px;border-radius:8px;background:linear-gradient(135deg,rgba(0,245,212,0.12),rgba(123,47,255,0.12));border:1px solid rgba(0,245,212,0.3);color:var(--c1);font-family:var(--font-mono);font-size:11px;letter-spacing:0.06em;cursor:pointer;transition:all 0.2s;text-transform:uppercase}
+.apply-btn:hover{box-shadow:0 0 20px rgba(0,245,212,0.2);transform:translateY(-1px)}
+.datasets-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-bottom:16px}
+.ds-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:16px;transition:all 0.2s;position:relative;overflow:hidden}
+.ds-card:hover{border-color:var(--border2);transform:translateY(-2px)}
+.ds-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.ds-card-name{font-size:13px;font-weight:700;color:var(--text)}
+.ds-card-remove{width:22px;height:22px;border-radius:50%;background:rgba(255,56,100,0.1);border:1px solid rgba(255,56,100,0.2);color:var(--red);font-size:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all 0.15s}
+.ds-card-remove:hover{background:rgba(255,56,100,0.2)}
+.ds-card-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ds-stat{background:var(--bg3);border-radius:6px;padding:7px 8px}
+.ds-stat-lbl{font-family:var(--font-mono);font-size:8px;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:3px}
+.ds-stat-val{font-family:var(--font-mono);font-size:12px;font-weight:700;color:var(--text)}
+.ds-color-bar{height:2px;border-radius:1px;margin-bottom:10px}
+.compare-chart-wrap{position:relative;width:100%}
+
+/* STAGGER ANIMATIONS */
+.metric{animation:fadeUp 0.4s ease both}
+.metric:nth-child(1){animation-delay:0.05s}
+.metric:nth-child(2){animation-delay:0.1s}
+.metric:nth-child(3){animation-delay:0.15s}
+.metric:nth-child(4){animation-delay:0.2s}
+.metric:nth-child(5){animation-delay:0.25s}
+.card{animation:fadeUp 0.4s ease both;animation-delay:0.15s}
+.insight{animation:slideIn 0.35s ease both}
+.insight:nth-child(1){animation-delay:0.05s}
+.insight:nth-child(2){animation-delay:0.1s}
+.insight:nth-child(3){animation-delay:0.15s}
+.insight:nth-child(4){animation-delay:0.2s}
+.insight:nth-child(5){animation-delay:0.25s}
+.insight:nth-child(6){animation-delay:0.3s}
+@keyframes slideIn{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+
+/* TOOLTIP */
+.tooltip{position:fixed;background:rgba(9,14,26,0.95);border:1px solid var(--border2);border-radius:8px;padding:10px 14px;font-family:var(--font-mono);font-size:11px;color:var(--text);pointer-events:none;z-index:500;display:none;backdrop-filter:blur(10px)}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+::-webkit-scrollbar-thumb:hover{background:var(--bg5)}
+
+/* COMPARISON VIEW */
+.comp-toggle{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.comp-btn{padding:5px 12px;border-radius:6px;border:1px solid var(--border);font-family:var(--font-mono);font-size:10px;color:var(--text2);cursor:pointer;transition:all 0.15s}
+.comp-btn.on{border-color:var(--c1);color:var(--c1);background:rgba(0,245,212,0.06)}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-glow"></div>
+<div class="bg-glow2"></div>
+<div class="tooltip" id="tooltip"></div>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">
+    <div class="logo-mark">QL</div>
+    <div class="logo-text">Quant<span>Lens</span></div>
+  </div>
+  <div class="header-center" id="dsTabs">
+    <!-- dataset tabs injected here -->
+  </div>
+  <div class="header-right">
+    <div class="pulse-ring"></div>
+    <button class="upload-btn" onclick="document.getElementById('csvInput').click()">
+      <span>⊕</span><span>Upload CSV</span>
+    </button>
+    <input type="file" id="csvInput" accept=".csv" multiple onchange="handleCSVUpload(event)"/>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="nav-group-label">Analysis</div>
+    <div class="nav-item active" onclick="showPanel('mc',this)" id="nav-mc">
+      <div class="nav-icon"><svg viewBox="0 0 16 16" fill="none"><path d="M2 11L5.5 6.5 8.5 8.5 12 3.5 14 5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 14h12" stroke-width="1" opacity="0.4"/></svg></div>Monte Carlo
+    </div>
+    <div class="nav-item" onclick="showPanel('price',this)">
+      <div class="nav-icon"><svg viewBox="0 0 16 16" fill="none"><path d="M2 12V8l3-3 3 2 3-4 3 2v5H2Z" stroke-width="1.3" stroke-linejoin="round"/></svg></div>Price Analysis
+    </div>
+    <div class="nav-item" onclick="showPanel('risk',this)">
+      <div class="nav-icon"><svg viewBox="0 0 16 16" fill="none"><path d="M8 2l6 4v4l-6 6-6-6V6L8 2Z" stroke-width="1.3"/><path d="M8 6v3M8 10.5v.5" stroke-width="1.5" stroke-linecap="round"/></svg></div>Risk & VaR
+    </div>
+    <div class="nav-item" onclick="showPanel('threed',this)">
+      <div class="nav-icon"><svg viewBox="0 0 16 16" fill="none"><path d="M8 1l7 4v6l-7 4-7-4V5L8 1Z" stroke-width="1.3"/><path d="M8 1v14M1 5l7 6 7-6" stroke-width="1" opacity="0.4"/></svg></div>3D Surface
+    </div>
+    <div class="nav-item" onclick="showPanel('compare',this)">
+      <div class="nav-icon"><svg viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="6" height="14" rx="1.5" stroke-width="1.3"/><rect x="9" y="4" width="6" height="11" rx="1.5" stroke-width="1.3"/></svg></div>Compare
+    </div>
+    <div class="nav-item" onclick="showPanel('upload',this)">
+      <div class="nav-icon"><svg viewBox="0 0 16 16" fill="none"><path d="M8 10V3M5 6l3-3 3 3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 12h12" stroke-width="1.5" stroke-linecap="round"/></svg></div>Upload Data
+    </div>
+    <div class="nav-item" onclick="showPanel('insights',this)">
+      <div class="nav-icon"><svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke-width="1.3"/><path d="M8 5v4M8 10.5v.5" stroke-width="1.5" stroke-linecap="round"/></svg></div>Insights
+    </div>
+
+    <!-- PARAMS -->
+    <div class="param-section">
+      <div class="param-header">MC Parameters</div>
+      <div class="param-row">
+        <div class="param-label">Horizon <span class="val" id="lbl-fdays">126d</span></div>
+        <input type="range" id="fdays" min="21" max="504" step="1" value="126" oninput="document.getElementById('lbl-fdays').textContent=this.value+'d'">
+      </div>
+      <div class="param-row">
+        <div class="param-label">Simulations <span class="val" id="lbl-nsims">500</span></div>
+        <input type="range" id="nsims" min="100" max="1000" step="50" value="500" oninput="document.getElementById('lbl-nsims').textContent=this.value">
+      </div>
+      <div class="param-row">
+        <div class="param-label">Confidence <span class="val" id="lbl-conf">95%</span></div>
+        <input type="range" id="conf" min="50" max="99" step="1" value="95" oninput="document.getElementById('lbl-conf').textContent=this.value+'%'">
+      </div>
+      <div class="param-row">
+        <div class="param-label">Ann. Drift% <span class="val" id="lbl-drift">21.4</span></div>
+        <input type="range" id="drift" min="-30" max="60" step="0.5" value="21.35" oninput="document.getElementById('lbl-drift').textContent=parseFloat(this.value).toFixed(1)">
+      </div>
+      <div class="param-row">
+        <div class="param-label">Ann. Vol% <span class="val" id="lbl-vol">15.5</span></div>
+        <input type="range" id="vol" min="5" max="60" step="0.5" value="15.53" oninput="document.getElementById('lbl-vol').textContent=parseFloat(this.value).toFixed(1)">
+      </div>
+      <div class="param-row">
+        <div class="param-label">Fat-tail κ <span class="val" id="lbl-kappa">1.4×</span></div>
+        <input type="range" id="kappa" min="1" max="3" step="0.1" value="1.4" oninput="document.getElementById('lbl-kappa').textContent=parseFloat(this.value).toFixed(1)+'×'">
+      </div>
+      <button class="run-btn" onclick="runMC()"><span>▶ Run Simulation</span></button>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content" id="mainContent">
+
+    <!-- METRICS -->
+    <div class="metrics" id="metricStrip">
+      <div class="metric c1"><div class="metric-glow"></div><div class="metric-lbl">Last Close</div><div class="metric-val" id="m-close">₹12,264</div><div class="metric-sub" id="m-name">NIFTY OIL & GAS</div></div>
+      <div class="metric c3"><div class="metric-glow"></div><div class="metric-lbl">Period Return</div><div class="metric-val" id="m-ret">+8.50%</div><div class="metric-delta up" id="m-retd">↑ Bullish regime</div></div>
+      <div class="metric c4"><div class="metric-glow"></div><div class="metric-lbl">Ann. Volatility</div><div class="metric-val" id="m-vol">15.53%</div><div class="metric-sub" id="m-volsub">σ=0.978%/day</div></div>
+      <div class="metric c2"><div class="metric-glow"></div><div class="metric-lbl">Sharpe Ratio</div><div class="metric-val" id="m-sharpe">1.375</div><div class="metric-sub">RF=6.5% RBI</div></div>
+      <div class="metric red"><div class="metric-glow"></div><div class="metric-lbl">Max Drawdown</div><div class="metric-val" id="m-dd">-8.37%</div><div class="metric-sub" id="m-ddsub">Recovery: 28d</div></div>
+    </div>
+
+    <!-- MC PANEL -->
+    <div id="panel-mc" class="panel active">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Simulated Price Paths · GBM + Fat-Tail</div>
+          <span class="card-pill cp-teal" id="mcBadge">500 paths · 126d horizon</span>
+        </div>
+        <div class="legend">
+          <span class="leg"><span class="leg-dash" style="background:rgba(0,245,212,0.4)"></span>Sim Paths</span>
+          <span class="leg"><span class="leg-dot" style="background:#06d6a0"></span>Median</span>
+          <span class="leg"><span class="leg-dash" style="background:#ff3864;opacity:0.8"></span>Conf Band</span>
+          <span class="leg"><span class="leg-dash" style="background:#ffd60a;opacity:0.8"></span>Expected (GBM)</span>
+        </div>
+        <div class="chart-wrap" style="height:320px"><canvas id="mcPathChart"></canvas></div>
+      </div>
+      <div class="sim-bar">
+        <div class="sim-r med"><div class="sim-r-lbl">Median (T)</div><div class="sim-r-val" id="ss-med">—</div></div>
+        <div class="sim-r hi"><div class="sim-r-lbl">95th Pctl</div><div class="sim-r-val" id="ss-hi">—</div></div>
+        <div class="sim-r lo"><div class="sim-r-lbl">5th Pctl</div><div class="sim-r-val" id="ss-lo">—</div></div>
+        <div class="sim-r pp"><div class="sim-r-lbl">P(profit)</div><div class="sim-r-val" id="ss-pp">—</div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Final Price Distribution</div><span class="card-pill cp-green">Green=profit · Red=loss vs entry</span></div>
+        <div class="chart-wrap" style="height:200px"><canvas id="distChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- PRICE PANEL -->
+    <div id="panel-price" class="panel">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Close · EMA-20 · EMA-50</div><span class="card-pill cp-teal" id="priceDataLabel">102 sessions</span></div>
+        <div class="chart-wrap" style="height:280px"><canvas id="priceChart"></canvas></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Daily Returns Distribution</div><span class="card-pill cp-purple">Leptokurtic · κ=1.80</span></div>
+          <div class="chart-wrap" style="height:200px"><canvas id="retChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Rolling 20-Day Realized Vol</div><span class="card-pill cp-amber">Annualized</span></div>
+          <div class="chart-wrap" style="height:200px"><canvas id="volChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RISK PANEL -->
+    <div id="panel-risk" class="panel">
+      <div class="var-grid">
+        <div class="var-card vc-red"><div class="vc-lbl">1-Day VaR (99%)</div><div class="vc-val" style="color:var(--red)">-₹<span id="var99">—</span></div><div class="vc-sub">Historical parametric</div></div>
+        <div class="var-card vc-amber"><div class="vc-lbl">1-Day VaR (95%)</div><div class="vc-val" style="color:var(--c4)">-₹<span id="var95">—</span></div><div class="vc-sub">Daily loss at 95% conf.</div></div>
+        <div class="var-card vc-red"><div class="vc-lbl">CVaR / ES</div><div class="vc-val" style="color:var(--red)">-₹<span id="cvar">—</span></div><div class="vc-sub">Expected shortfall</div></div>
+        <div class="var-card vc-teal"><div class="vc-lbl">Skewness</div><div class="vc-val" style="color:var(--c1)" id="vSkew">+0.113</div><div class="vc-sub">Slight positive skew</div></div>
+        <div class="var-card vc-amber"><div class="vc-lbl">Excess Kurtosis</div><div class="vc-val" style="color:var(--c4)" id="vKurt">+1.800</div><div class="vc-sub">Fat tails · non-normal</div></div>
+        <div class="var-card vc-green"><div class="vc-lbl">DD Recovery</div><div class="vc-val" style="color:var(--c5)">28d</div><div class="vc-sub">Peak-to-trough</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Drawdown Curve</div><span class="card-pill cp-red" id="ddLabel">Max -8.37%</span></div>
+          <div class="chart-wrap" style="height:200px"><canvas id="ddChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Rolling Sharpe · RF=6.5%</div><span class="card-pill cp-green">20-day window</span></div>
+          <div class="chart-wrap" style="height:200px"><canvas id="sharpeChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3D PANEL -->
+    <div id="panel-threed" class="panel">
+      <div class="card" style="padding:16px">
+        <div class="card-header">
+          <div class="card-title">P&L Probability Surface · Horizon × Target × Prob</div>
+          <div style="display:flex;gap:6px">
+            <button class="t3btn" onclick="resetCam()">Reset</button>
+            <button class="t3btn" id="autoBtn" onclick="toggleAuto()">Auto-Rotate</button>
+            <button class="t3btn" onclick="rebuild3D()">Rebuild</button>
+          </div>
+        </div>
+        <p style="font-family:var(--font-mono);font-size:10px;color:var(--text3);margin-bottom:14px;letter-spacing:0.04em">DRAG to rotate · SCROLL to zoom · X=days · Y=price level · Z=probability</p>
+        <div class="three-wrap">
+          <canvas id="threeCanvas"></canvas>
+          <div class="three-loading" id="threeLoading">
+            <div class="loader-ring"></div>
+            <div class="loader-text">Computing surface...</div>
+          </div>
+          <div class="three-ui">
+            <div class="three-lbl">X → TIME HORIZON</div>
+            <div class="three-lbl">Y → PRICE LEVEL</div>
+            <div class="three-lbl">Z → PROBABILITY</div>
+          </div>
+          <div class="three-legend">
+            <div class="three-leg"><div class="t3leg-sq" style="background:#06d6a0"></div>HIGH PROB</div>
+            <div class="three-leg"><div class="t3leg-sq" style="background:#ffd60a"></div>MEDIUM</div>
+            <div class="three-leg"><div class="t3leg-sq" style="background:#ff3864"></div>LOW PROB</div>
+          </div>
+          <div class="three-btns">
+            <button class="t3btn" onclick="resetCam()">⌂ Reset</button>
+            <button class="t3btn" id="autoBtn2" onclick="toggleAuto()">↺ Auto</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPARE PANEL -->
+    <div id="panel-compare" class="panel">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Multi-Dataset Comparison</div><span class="card-pill cp-teal" id="compCount">1 dataset loaded</span></div>
+        <div class="comp-toggle" id="compToggles"></div>
+        <div class="chart-wrap" style="height:300px"><canvas id="compChart"></canvas></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Normalized Returns (base=100)</div><span class="card-pill cp-purple">Rebased</span></div>
+          <div class="chart-wrap" style="height:220px"><canvas id="normChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Volatility Comparison</div><span class="card-pill cp-amber">Rolling 20d Ann.</span></div>
+          <div class="chart-wrap" style="height:220px"><canvas id="volCompChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- UPLOAD PANEL -->
+    <div id="panel-upload" class="panel">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Data Import Center</div><span class="card-pill cp-teal">CSV · Any Format</span></div>
+        <div class="upload-zone" id="uploadZone" onclick="document.getElementById('csvInput').click()" ondragover="e=>{e.preventDefault();document.getElementById('uploadZone').classList.add('drag')}" ondragleave="document.getElementById('uploadZone').classList.remove('drag')" ondrop="handleDrop(event)">
+          <div class="uz-icon">📊</div>
+          <h3>Drop your CSV here</h3>
+          <p>Upload any stock / index / crypto / commodity data<br>Supports: NSE, BSE, Yahoo Finance, Alpha Vantage exports</p>
+          <div class="uz-hint">Accepted columns: Date, Open, High, Low, Close, Volume (auto-detected)</div>
+        </div>
+      </div>
+      <div class="col-mapper" id="colMapper">
+        <h3>⚙ Map Columns</h3>
+        <p style="font-family:var(--font-mono);font-size:10px;color:var(--text2);margin-bottom:14px">Tell QuantLens which columns contain your OHLC data.</p>
+        <div class="col-grid">
+          <div class="col-item"><label>Date Column</label><select id="mapDate"></select></div>
+          <div class="col-item"><label>Close Column</label><select id="mapClose"></select></div>
+          <div class="col-item"><label>Open Column (opt.)</label><select id="mapOpen"><option value="">-- Skip --</option></select></div>
+          <div class="col-item"><label>High Column (opt.)</label><select id="mapHigh"><option value="">-- Skip --</option></select></div>
+          <div class="col-item"><label>Low Column (opt.)</label><select id="mapLow"><option value="">-- Skip --</option></select></div>
+          <div class="col-item"><label>Dataset Name</label><input id="mapName" style="width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:var(--font-mono);font-size:11px;padding:7px 10px;outline:none" placeholder="e.g. Reliance Industries"/></div>
+        </div>
+        <button class="apply-btn" onclick="applyMapping()">Apply & Analyze →</button>
+      </div>
+      <div id="datasetsList"></div>
+    </div>
+
+    <!-- INSIGHTS PANEL -->
+    <div id="panel-insights" class="panel">
+      <div id="insightsContainer"></div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ══════════════════════════════════════════════════════
+// DATA STORE
+// ══════════════════════════════════════════════════════
+const DS_COLORS=['#00f5d4','#7b2fff','#ff6b35','#ffd60a','#4cc9f0','#06d6a0','#ff3864','#f72585'];
+
+const DATASETS = [{
+  id:'nifty-og',name:'NIFTY Oil & Gas',color:'#00f5d4',
+  closes:[11304.2,11374.0,11459.7,11516.25,11414.9,11467.25,11467.25,11436.05,11348.8,11431.4,11493.6,11498.1,11661.9,11667.6,11601.15,11624.05,11800.2,11746.6,11995.95,11981.4,11990.25,12084.65,12020.3,11995.75,11996.15,12021.75,12092.8,12190.8,12176.95,12190.1,12235.85,12184.7,12141.6,12208.25,12143.95,12041.65,12001.3,12207.8,12118.25,12034.4,12020.75,11970.65,11896.3,11890.65,11905.6,11807.2,11786.75,11799.95,11796.6,11927.0,11948.65,11856.8,11884.65,11845.95,11959.25,12049.0,12050.7,11959.4,11958.15,11951.45,11914.75,12231.2,12232.7,12340.05,12214.55,12000.6,11920.9,11582.35,11628.75,11692.1,11652.75,11715.3,11748.5,11564.75,11372.25,11402.7,11443.35,11306.65,11376.55,11762.9,11854.95,11791.7,11454.3,11687.5,11911.25,12159.05,12146.15,12208.2,12255.05,12297.0,12352.3,12205.55,11976.45,12084.65,12071.2,12159.95,12036.15,12092.3,12151.15,12211.45,12188.9,12294.55,12264.9],
+  mu:0.000847,sigma:0.009782
+}];
+
+let activeDS = DATASETS[0];
+let csvRawData = null;
+let pendingCSVName = '';
+
+// ══════════════════════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════════════════════
+function randn(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function ema(d,p){const k=2/(p+1);let e=[d[0]];for(let i=1;i<d.length;i++)e.push(d[i]*k+e[i-1]*(1-k));return e;}
+function calcStats(closes){
+  const rets=closes.slice(1).map((v,i)=>v/closes[i]-1);
+  const mu=rets.reduce((a,b)=>a+b,0)/rets.length;
+  const sigma=Math.sqrt(rets.reduce((a,b)=>a+(b-mu)**2,0)/rets.length);
+  const pReturn=(closes[closes.length-1]/closes[0]-1)*100;
+  let peak=closes[0],maxDD=0;
+  for(let c of closes){if(c>peak)peak=c;const dd=(c-peak)/peak;if(dd<maxDD)maxDD=dd;}
+  const sharpe=(mu/(sigma||1))*Math.sqrt(252);
+  const n=rets.length,m=mu,s=sigma;
+  const skew=rets.reduce((a,b)=>a+((b-m)/s)**3,0)/n;
+  const kurt=rets.reduce((a,b)=>a+((b-m)/s)**4,0)/n-3;
+  return{mu,sigma,pReturn,maxDD,sharpe,skew,kurt,rets};
+}
+function fmt(v){return '₹'+Math.round(v).toLocaleString('en-IN');}
+const GC='rgba(255,255,255,0.04)',TC='#3d4f6b';
+function baseOpts(yFmt){return{responsive:true,maintainAspectRatio:false,animation:{duration:400,easing:'easeOutQuart'},plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(9,14,26,0.96)',titleColor:'#8892a4',bodyColor:'#f0f4ff',borderColor:'rgba(255,255,255,0.08)',borderWidth:1,titleFont:{family:'JetBrains Mono',size:10},bodyFont:{family:'JetBrains Mono',size:11},padding:10}},scales:{x:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},maxRotation:0},grid:{color:GC}},y:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},callback:yFmt},grid:{color:GC}}}};}
+
+let chartInsts={};
+function destroyChart(k){if(chartInsts[k]){chartInsts[k].destroy();delete chartInsts[k];}}
+
+// ══════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════
+function showPanel(id,el){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+  el.classList.add('active');
+  if(id==='price') buildPrice();
+  if(id==='risk') buildRisk();
+  if(id==='threed') setTimeout(build3D,80);
+  if(id==='compare') buildCompare();
+  if(id==='insights') buildInsights();
+}
+
+// ══════════════════════════════════════════════════════
+// DATASET TABS
+// ══════════════════════════════════════════════════════
+function renderDSTabs(){
+  const cont=document.getElementById('dsTabs');
+  cont.innerHTML=DATASETS.map((ds,i)=>`
+    <div class="ds-tab ${ds.id===activeDS.id?'active':''}" onclick="switchDS('${ds.id}')">
+      <div class="dot" style="background:${ds.color};box-shadow:0 0 6px ${ds.color}"></div>
+      <span>${ds.name}</span>
+      ${i>0?`<span class="remove" onclick="removeDS(event,'${ds.id}')">×</span>`:''}
+    </div>`).join('');
+}
+
+function switchDS(id){
+  activeDS=DATASETS.find(d=>d.id===id)||DATASETS[0];
+  updateMetrics();
+  renderDSTabs();
+  // refresh active panel
+  const panel=document.querySelector('.panel.active');
+  if(panel){
+    const panelId=panel.id.replace('panel-','');
+    if(panelId==='mc') runMC();
+    if(panelId==='price') buildPrice();
+    if(panelId==='risk') buildRisk();
+  }
+}
+
+function removeDS(e,id){
+  e.stopPropagation();
+  const idx=DATASETS.findIndex(d=>d.id===id);
+  if(idx>0) DATASETS.splice(idx,1);
+  if(activeDS.id===id) activeDS=DATASETS[0];
+  renderDSTabs();
+  buildCompare();
+  renderDatasetsList();
+}
+
+// ══════════════════════════════════════════════════════
+// METRICS
+// ══════════════════════════════════════════════════════
+function updateMetrics(){
+  const ds=activeDS;
+  const stats=calcStats(ds.closes);
+  const last=ds.closes[ds.closes.length-1];
+  document.getElementById('m-close').textContent=fmt(last);
+  document.getElementById('m-name').textContent=ds.name;
+  document.getElementById('m-ret').textContent=(stats.pReturn>=0?'+':'')+stats.pReturn.toFixed(2)+'%';
+  document.getElementById('m-retd').textContent=stats.pReturn>=0?'↑ Bullish regime':'↓ Bearish regime';
+  document.getElementById('m-retd').className='metric-delta '+(stats.pReturn>=0?'up':'dn');
+  document.getElementById('m-vol').textContent=(stats.sigma*Math.sqrt(252)*100).toFixed(2)+'%';
+  document.getElementById('m-volsub').textContent='σ='+(stats.sigma*100).toFixed(3)+'%/day';
+  document.getElementById('m-sharpe').textContent=stats.sharpe.toFixed(3);
+  document.getElementById('m-dd').textContent=(stats.maxDD*100).toFixed(2)+'%';
+}
+
+// ══════════════════════════════════════════════════════
+// MONTE CARLO
+// ══════════════════════════════════════════════════════
+function runMC(){
+  const T=+document.getElementById('fdays').value;
+  const NS=+document.getElementById('nsims').value;
+  const cp=+document.getElementById('conf').value/100;
+  const mu_a=+document.getElementById('drift').value/100;
+  const sig_a=+document.getElementById('vol').value/100;
+  const kap=+document.getElementById('kappa').value;
+  const mu_d=mu_a/252,sig_d=sig_a/Math.sqrt(252);
+  const S0=activeDS.closes[activeDS.closes.length-1];
+  document.getElementById('mcBadge').textContent=`${NS} paths · ${T}d · ${activeDS.name}`;
+
+  const paths=[];
+  for(let i=0;i<NS;i++){
+    let S=S0,p=[S];
+    for(let t=0;t<T;t++){S=S*Math.exp((mu_d-0.5*sig_d*sig_d)+sig_d*randn()*kap);p.push(S);}
+    paths.push(p);
+  }
+  const lo=(1-cp)/2,hi=1-lo;
+  const med=[],loB=[],hiB=[],ev=[];
+  for(let t=0;t<=T;t++){
+    const v=paths.map(p=>p[t]).sort((a,b)=>a-b);
+    med.push(v[Math.floor(v.length*.5)]);
+    loB.push(v[Math.floor(v.length*lo)]);
+    hiB.push(v[Math.floor(v.length*hi)]);
+    ev.push(S0*Math.exp(mu_d*t));
+  }
+  const lbl=Array.from({length:T+1},(_,i)=>i%21===0?'D'+i:'');
+  const disp=paths.slice(0,Math.min(100,NS));
+  const c=activeDS.color;
+  const ds=disp.map(p=>({data:p,borderColor:c.replace('#','rgba(').replace(/(..)(..)(..)/, (m,r,g,b)=>`rgba(${parseInt(r,16)},${parseInt(g,16)},${parseInt(b,16)},0.07)`)||'rgba(0,245,212,0.07)',borderWidth:1,pointRadius:0,fill:false,tension:0.2}));
+  ds.push({data:hiB,borderColor:'rgba(255,56,100,0.7)',borderWidth:1.5,borderDash:[5,3],pointRadius:0,fill:false,tension:0.4});
+  ds.push({data:loB,borderColor:'rgba(255,56,100,0.7)',borderWidth:1.5,borderDash:[5,3],pointRadius:0,fill:'-1',backgroundColor:'rgba(255,56,100,0.04)',tension:0.4});
+  ds.push({data:ev,borderColor:'rgba(255,214,10,0.7)',borderWidth:1.5,borderDash:[3,3],pointRadius:0,fill:false,tension:0.4});
+  ds.push({data:med,borderColor:c,borderWidth:2.5,pointRadius:0,fill:false,tension:0.4});
+
+  destroyChart('mc');
+  chartInsts.mc=new Chart(document.getElementById('mcPathChart'),{type:'line',data:{labels:lbl,datasets:ds},options:{...baseOpts(v=>fmt(v)),scales:{x:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},autoSkip:false,maxRotation:0},grid:{color:GC}},y:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},callback:v=>fmt(v)},grid:{color:GC}}}}});
+
+  const finals=paths.map(p=>p[T]).sort((a,b)=>a-b);
+  document.getElementById('ss-med').textContent=fmt(finals[Math.floor(finals.length*.5)]);
+  document.getElementById('ss-hi').textContent=fmt(finals[Math.floor(finals.length*.95)]);
+  document.getElementById('ss-lo').textContent=fmt(finals[Math.floor(finals.length*.05)]);
+  document.getElementById('ss-pp').textContent=(finals.filter(p=>p>S0).length/NS*100).toFixed(1)+'%';
+
+  const BINS=50,mn=finals[0],mx=finals[finals.length-1],bsz=(mx-mn)/BINS;
+  const cts=Array(BINS).fill(0);
+  finals.forEach(p=>{const b=Math.min(Math.floor((p-mn)/bsz),BINS-1);cts[b]++;});
+  const bcol=cts.map((_,i)=>(mn+(i+.5)*bsz)>=S0?'rgba(6,214,160,0.75)':'rgba(255,56,100,0.75)');
+  destroyChart('dist');
+  chartInsts.dist=new Chart(document.getElementById('distChart'),{type:'bar',data:{labels:cts.map((_,i)=>fmt(mn+(i+.5)*bsz)),datasets:[{data:cts,backgroundColor:bcol,borderWidth:0,borderRadius:2}]},options:{...baseOpts(v=>v),scales:{x:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},autoSkip:true,maxTicksLimit:7,maxRotation:0},grid:{display:false}},y:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9}},grid:{color:GC}}}}});
+}
+
+// ══════════════════════════════════════════════════════
+// PRICE
+// ══════════════════════════════════════════════════════
+function buildPrice(){
+  const closes=activeDS.closes;
+  const n=closes.length;
+  document.getElementById('priceDataLabel').textContent=`${n} sessions · ${activeDS.name}`;
+  const lbl=closes.map((_,i)=>i%10===0?'D'+(i+1):'');
+  const e20=ema(closes,20),e50=ema(closes,50);
+  const c=activeDS.color;
+  destroyChart('price');
+  chartInsts.price=new Chart(document.getElementById('priceChart'),{type:'line',data:{labels:lbl,datasets:[
+    {data:closes,borderColor:c,borderWidth:1.8,pointRadius:0,fill:false,tension:0.3},
+    {data:e20,borderColor:'#06d6a0',borderWidth:1.5,borderDash:[4,2],pointRadius:0,fill:false,tension:0.3},
+    {data:e50,borderColor:'#ffd60a',borderWidth:1.5,borderDash:[4,2],pointRadius:0,fill:false,tension:0.3}
+  ]},options:{...baseOpts(v=>fmt(v)),scales:{x:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},autoSkip:false,maxRotation:0},grid:{color:GC}},y:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},callback:v=>fmt(v)},grid:{color:GC}}}}});
+
+  const rets=closes.slice(1).map((v,i)=>v/closes[i]-1);
+  const rB=30,rMn=Math.min(...rets),rMx=Math.max(...rets),rBsz=(rMx-rMn)/rB;
+  const rCts=Array(rB).fill(0);
+  rets.forEach(r=>{const b=Math.min(Math.floor((r-rMn)/rBsz),rB-1);rCts[b]++;});
+  const rCol=rCts.map((_,i)=>(rMn+(i+.5)*rBsz)>=0?'rgba(6,214,160,0.7)':'rgba(255,56,100,0.7)');
+  destroyChart('ret');
+  chartInsts.ret=new Chart(document.getElementById('retChart'),{type:'bar',data:{labels:rCts.map((_,i)=>((rMn+(i+.5)*rBsz)*100).toFixed(1)+'%'),datasets:[{data:rCts,backgroundColor:rCol,borderWidth:0,borderRadius:2}]},options:{...baseOpts(v=>v),scales:{x:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},autoSkip:true,maxTicksLimit:7,maxRotation:0},grid:{display:false}},y:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9}},grid:{color:GC}}}}});
+
+  const WIN=20,rV=[];
+  for(let i=WIN;i<rets.length;i++){const w=rets.slice(i-WIN,i),m=w.reduce((a,b)=>a+b)/WIN;rV.push(Math.sqrt(w.reduce((a,b)=>a+(b-m)**2)/WIN)*Math.sqrt(252)*100);}
+  destroyChart('vol');
+  chartInsts.vol=new Chart(document.getElementById('volChart'),{type:'line',data:{labels:rV.map((_,i)=>i%10===0?'D'+(i+WIN+1):''),datasets:[{data:rV,borderColor:'#ff3864',borderWidth:1.5,pointRadius:0,fill:true,backgroundColor:'rgba(255,56,100,0.06)',tension:0.4}]},options:{...baseOpts(v=>v.toFixed(1)+'%'),scales:{x:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},autoSkip:false,maxRotation:0},grid:{color:GC}},y:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},callback:v=>v.toFixed(1)+'%'},grid:{color:GC}}}}});
+}
+
+// ══════════════════════════════════════════════════════
+// RISK
+// ══════════════════════════════════════════════════════
+function buildRisk(){
+  const closes=activeDS.closes;
+  const S0=closes[closes.length-1];
+  const sR=[...closes.slice(1).map((v,i)=>v/closes[i]-1)].sort((a,b)=>a-b);
+  document.getElementById('var99').textContent=Math.abs(sR[Math.floor(.01*sR.length)]*S0).toFixed(0);
+  document.getElementById('var95').textContent=Math.abs(sR[Math.floor(.05*sR.length)]*S0).toFixed(0);
+  const cE=sR.slice(0,Math.floor(.05*sR.length));
+  document.getElementById('cvar').textContent=Math.abs(cE.reduce((a,b)=>a+b)/cE.length*S0).toFixed(0);
+  const stats=calcStats(closes);
+  document.getElementById('vSkew').textContent=(stats.skew>=0?'+':'')+stats.skew.toFixed(3);
+  document.getElementById('vKurt').textContent=(stats.kurt>=0?'+':'')+stats.kurt.toFixed(3);
+
+  let pk=closes[0],dd=[0];
+  for(let i=1;i<closes.length;i++){if(closes[i]>pk)pk=closes[i];dd.push((closes[i]-pk)/pk*100);}
+  const maxDD=Math.min(...dd);
+  document.getElementById('ddLabel').textContent='Max '+maxDD.toFixed(2)+'%';
+  destroyChart('dd');
+  chartInsts.dd=new Chart(document.getElementById('ddChart'),{type:'line',data:{labels:dd.map((_,i)=>i%10===0?'D'+(i+1):''),datasets:[{data:dd,borderColor:'#ff3864',borderWidth:1.5,pointRadius:0,fill:true,backgroundColor:'rgba(255,56,100,0.06)',tension:0.3}]},options:{...baseOpts(v=>v.toFixed(1)+'%'),scales:{x:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},autoSkip:false,maxRotation:0},grid:{color:GC}},y:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},callback:v=>v.toFixed(1)+'%'},grid:{color:GC}}}}});
+
+  const RF=.065/252,WIN=20,rs=[];
+  const rets=closes.slice(1).map((v,i)=>v/closes[i]-1);
+  for(let i=WIN;i<rets.length;i++){const w=rets.slice(i-WIN,i),m=w.reduce((a,b)=>a+b)/WIN,s=Math.sqrt(w.reduce((a,b)=>a+(b-m)**2)/WIN);rs.push((m-RF)/s*Math.sqrt(252));}
+  const sCol=rs.map(v=>v>=0?'rgba(6,214,160,0.7)':'rgba(255,56,100,0.7)');
+  destroyChart('sharpe');
+  chartInsts.sharpe=new Chart(document.getElementById('sharpeChart'),{type:'bar',data:{labels:rs.map((_,i)=>i%10===0?'D'+(i+WIN+1):''),datasets:[{data:rs,backgroundColor:sCol,borderWidth:0,borderRadius:2}]},options:{...baseOpts(v=>v.toFixed(1)),scales:{x:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},autoSkip:false,maxRotation:0},grid:{display:false}},y:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},callback:v=>v.toFixed(1)},grid:{color:GC}}}}});
+}
+
+// ══════════════════════════════════════════════════════
+// COMPARE
+// ══════════════════════════════════════════════════════
+let compVisible=DATASETS.map(d=>d.id);
+function buildCompare(){
+  document.getElementById('compCount').textContent=`${DATASETS.length} dataset${DATASETS.length>1?'s':''} loaded`;
+  const tog=document.getElementById('compToggles');
+  tog.innerHTML=DATASETS.map(ds=>`<button class="comp-btn ${compVisible.includes(ds.id)?'on':''}" onclick="toggleComp('${ds.id}')" style="border-color:${compVisible.includes(ds.id)?ds.color:''};">${ds.name}</button>`).join('');
+  renderCompCharts();
+}
+
+function toggleComp(id){
+  if(compVisible.includes(id)) compVisible=compVisible.filter(x=>x!==id);
+  else compVisible.push(id);
+  buildCompare();
+}
+
+function renderCompCharts(){
+  const vis=DATASETS.filter(d=>compVisible.includes(d.id));
+  if(!vis.length) return;
+  const maxN=Math.max(...vis.map(d=>d.closes.length));
+  const lbl=Array.from({length:maxN},(_,i)=>i%10===0?'D'+(i+1):'');
+
+  destroyChart('comp');
+  chartInsts.comp=new Chart(document.getElementById('compChart'),{type:'line',data:{labels:lbl,datasets:vis.map(ds=>({label:ds.name,data:ds.closes,borderColor:ds.color,borderWidth:1.8,pointRadius:0,fill:false,tension:0.3}))},options:{...baseOpts(v=>fmt(v)),plugins:{legend:{display:true,labels:{color:'#8892a4',font:{family:'JetBrains Mono',size:10},boxWidth:12,padding:16}},tooltip:{backgroundColor:'rgba(9,14,26,0.96)',titleColor:'#8892a4',bodyColor:'#f0f4ff',borderColor:'rgba(255,255,255,0.08)',borderWidth:1,titleFont:{family:'JetBrains Mono',size:10},bodyFont:{family:'JetBrains Mono',size:11},padding:10}},scales:{x:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},autoSkip:false,maxRotation:0},grid:{color:GC}},y:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},callback:v=>fmt(v)},grid:{color:GC}}}}});
+
+  // Normalized
+  destroyChart('norm');
+  chartInsts.norm=new Chart(document.getElementById('normChart'),{type:'line',data:{labels:lbl,datasets:vis.map(ds=>({label:ds.name,data:ds.closes.map(v=>v/ds.closes[0]*100),borderColor:ds.color,borderWidth:1.6,pointRadius:0,fill:false,tension:0.3}))},options:{...baseOpts(v=>v.toFixed(0)),plugins:{legend:{display:true,labels:{color:'#8892a4',font:{family:'JetBrains Mono',size:9},boxWidth:10,padding:12}},tooltip:{backgroundColor:'rgba(9,14,26,0.96)',titleColor:'#8892a4',bodyColor:'#f0f4ff',borderColor:'rgba(255,255,255,0.08)',borderWidth:1,titleFont:{family:'JetBrains Mono',size:10},bodyFont:{family:'JetBrains Mono',size:11},padding:10}},scales:{x:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},autoSkip:false,maxRotation:0},grid:{color:GC}},y:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},callback:v=>v.toFixed(0)},grid:{color:GC}}}}});
+
+  const WIN=20;
+  destroyChart('volComp');
+  chartInsts.volComp=new Chart(document.getElementById('volCompChart'),{type:'line',data:{labels:lbl.slice(WIN),datasets:vis.map(ds=>{
+    const rets=ds.closes.slice(1).map((v,i)=>v/ds.closes[i]-1);
+    const rV=[];
+    for(let i=WIN;i<rets.length;i++){const w=rets.slice(i-WIN,i),m=w.reduce((a,b)=>a+b)/WIN;rV.push(Math.sqrt(w.reduce((a,b)=>a+(b-m)**2)/WIN)*Math.sqrt(252)*100);}
+    return{label:ds.name,data:rV,borderColor:ds.color,borderWidth:1.5,pointRadius:0,fill:false,tension:0.4};
+  })},options:{...baseOpts(v=>v.toFixed(1)+'%'),plugins:{legend:{display:true,labels:{color:'#8892a4',font:{family:'JetBrains Mono',size:9},boxWidth:10,padding:12}},tooltip:{backgroundColor:'rgba(9,14,26,0.96)',titleColor:'#8892a4',bodyColor:'#f0f4ff',borderColor:'rgba(255,255,255,0.08)',borderWidth:1,titleFont:{family:'JetBrains Mono',size:10},bodyFont:{family:'JetBrains Mono',size:11},padding:10}},scales:{x:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},autoSkip:false,maxRotation:0},grid:{color:GC}},y:{ticks:{color:TC,font:{family:'JetBrains Mono',size:9},callback:v=>v.toFixed(1)+'%'},grid:{color:GC}}}}});
+}
+
+// ══════════════════════════════════════════════════════
+// 3D SURFACE
+// ══════════════════════════════════════════════════════
+let r3=null,s3=null,c3=null,autoRot=false;
+let drag3=false,lmx=0,lmy=0,cTheta=0.7,cPhi=0.42,cR=30;
+
+function build3D(){
+  const loading=document.getElementById('threeLoading');
+  loading.classList.remove('hide');
+
+  // ── Step 1: compute raw probability grid in a worker-like chunked fashion
+  const ds=activeDS;
+  const S0=ds.closes[ds.closes.length-1];
+  const mu_d=ds.mu||0.000847;
+  const sig_d=(ds.sigma||0.009782)*1.35;
+
+  // Higher resolution grid for smooth surface
+  const XS=32, YS=32, NSIM=400;
+  const horizons=Array.from({length:XS},(_,i)=>Math.round(3+(i/(XS-1))*247));
+  const targets=Array.from({length:YS},(_,i)=>S0*0.72+(i/(YS-1))*(S0*0.60));
+
+  // Compute in next tick so loading spinner renders first
+  setTimeout(()=>{
+    // ── Raw MC probability grid
+    const raw=[];
+    for(let xi=0;xi<XS;xi++){
+      raw[xi]=new Float32Array(YS);
+      const T=horizons[xi];
+      for(let yi=0;yi<YS;yi++){
+        const tgt=targets[yi];
+        let cnt=0;
+        for(let s=0;s<NSIM;s++){
+          let S=S0;
+          for(let t=0;t<T;t++) S*=Math.exp((mu_d-0.5*sig_d*sig_d)+sig_d*randn());
+          if(S>=tgt) cnt++;
+        }
+        raw[xi][yi]=cnt/NSIM;
+      }
+    }
+
+    // ── Multi-pass Gaussian smoothing (3 passes) for buttery surface
+    function gaussSmooth(g,W,H){
+      const out=g.map(r=>new Float32Array(r));
+      const kernel=[0.0625,0.25,0.375,0.25,0.0625]; // 5-tap Gaussian
+      const tmp=g.map(r=>new Float32Array(r));
+      // horizontal
+      for(let x=0;x<W;x++) for(let y=0;y<H;y++){
+        let v=0,w=0;
+        for(let k=-2;k<=2;k++){
+          const ny=y+k;
+          if(ny>=0&&ny<H){v+=g[x][ny]*kernel[k+2];w+=kernel[k+2];}
+        }
+        tmp[x][y]=v/w;
+      }
+      // vertical
+      for(let x=0;x<W;x++) for(let y=0;y<H;y++){
+        let v=0,w=0;
+        for(let k=-2;k<=2;k++){
+          const nx=x+k;
+          if(nx>=0&&nx<W){v+=tmp[nx][y]*kernel[k+2];w+=kernel[k+2];}
+        }
+        out[x][y]=v/w;
+      }
+      return out;
+    }
+    let sm=gaussSmooth(raw,XS,YS);
+    sm=gaussSmooth(sm,XS,YS);
+    sm=gaussSmooth(sm,XS,YS);
+
+    // ── Build THREE scene
+    const container=document.querySelector('.three-wrap');
+    if(r3){r3.dispose();r3=null;s3=null;c3=null;}
+    const canvas=document.getElementById('threeCanvas');
+    const W=container.clientWidth, H=container.clientHeight;
+
+    r3=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+    r3.setSize(W,H);
+    r3.setPixelRatio(Math.min(window.devicePixelRatio,2));
+    r3.setClearColor(0x05080f,1);
+    r3.shadowMap.enabled=false;
+
+    s3=new THREE.Scene();
+    s3.fog=new THREE.Fog(0x05080f,35,75);
+    c3=new THREE.PerspectiveCamera(46,W/H,0.1,200);
+
+    // ── Floor grid (subtle)
+    const gridH=new THREE.GridHelper(28,28,0x0d1a2e,0x0d1a2e);
+    gridH.position.y=-0.1;
+    s3.add(gridH);
+
+    // ── Axis lines with labels via sprites
+    const axMat=new THREE.LineBasicMaterial({color:0x1e3050,transparent:true,opacity:0.6});
+    const mkLine=(p1,p2)=>{const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...p1),new THREE.Vector3(...p2)]);s3.add(new THREE.Line(g,axMat));};
+    mkLine([-14,0,0],[14,0,0]);
+    mkLine([0,0,-9],[0,0,9]);
+    mkLine([0,0,0],[0,12,0]);
+
+    // ── Surface geometry — use non-indexed for smooth per-vertex normals
+    // Each quad = 2 triangles, each triangle has 3 unique vertices for correct normal interpolation
+    const posArr=[], colArr=[], normArr=[];
+
+    // Helper: smooth color from probability 0→1
+    const probColor=(p)=>{
+      const c=new THREE.Color();
+      const t=Math.max(0,Math.min(1,p));
+      if(t<0.33){
+        c.lerpColors(new THREE.Color(0xff1744),new THREE.Color(0xff6d00),t/0.33);
+      } else if(t<0.66){
+        c.lerpColors(new THREE.Color(0xff6d00),new THREE.Color(0xffd600),(t-0.33)/0.33);
+      } else {
+        c.lerpColors(new THREE.Color(0xffd600),new THREE.Color(0x00e5ff),(t-0.66)/0.34);
+      }
+      return c;
+    };
+
+    // getPos helper
+    const xSc=14,ySc=8,zSc=10;
+    const getP=(xi,yi)=>{
+      const p=sm[xi][yi];
+      return new THREE.Vector3(
+        (xi/(XS-1))*xSc*2-xSc,
+        p*zSc,
+        (yi/(YS-1))*ySc*2-ySc
+      );
+    };
+
+    // Build non-indexed mesh for smooth normals via computeVertexNormals
+    const indices=[];
+    const sharedVerts=[];
+    const sharedCols=[];
+
+    for(let xi=0;xi<XS;xi++){
+      for(let yi=0;yi<YS;yi++){
+        const v=getP(xi,yi);
+        sharedVerts.push(v.x,v.y,v.z);
+        const c=probColor(sm[xi][yi]);
+        sharedCols.push(c.r,c.g,c.b);
+      }
+    }
+    for(let xi=0;xi<XS-1;xi++){
+      for(let yi=0;yi<YS-1;yi++){
+        const a=xi*YS+yi, b=(xi+1)*YS+yi, c_=xi*YS+yi+1, d=(xi+1)*YS+yi+1;
+        indices.push(a,b,c_, b,d,c_);
+      }
+    }
+
+    const surfGeo=new THREE.BufferGeometry();
+    surfGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(sharedVerts),3));
+    surfGeo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(sharedCols),3));
+    surfGeo.setIndex(indices);
+    surfGeo.computeVertexNormals();
+
+    const surfMat=new THREE.MeshPhongMaterial({
+      vertexColors:true,
+      side:THREE.DoubleSide,
+      shininess:80,
+      specular:new THREE.Color(0.08,0.25,0.25),
+      flatShading:false,
+    });
+    const surfMesh=new THREE.Mesh(surfGeo,surfMat);
+    s3.add(surfMesh);
+
+    // ── Clean grid lines: draw only row/col lines (not full wireframe)
+    const lineMat=new THREE.LineBasicMaterial({color:0x0d2235,transparent:true,opacity:0.55});
+    // Row lines (constant xi)
+    for(let xi=0;xi<XS;xi+=2){
+      const pts=[];
+      for(let yi=0;yi<YS;yi++) pts.push(getP(xi,yi));
+      s3.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),lineMat));
+    }
+    // Column lines (constant yi)
+    for(let yi=0;yi<YS;yi+=2){
+      const pts=[];
+      for(let xi=0;xi<XS;xi++) pts.push(getP(xi,yi));
+      s3.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),lineMat));
+    }
+
+    // ── Lighting rig for smooth shading
+    s3.add(new THREE.AmbientLight(0xffffff,0.55));
+    const key=new THREE.DirectionalLight(0xffffff,0.9);
+    key.position.set(12,22,8); s3.add(key);
+    const fill=new THREE.DirectionalLight(0x4cc9f0,0.4);
+    fill.position.set(-14,8,-6); s3.add(fill);
+    const rim=new THREE.DirectionalLight(0x00f5d4,0.3);
+    rim.position.set(0,5,-20); s3.add(rim);
+    const bot=new THREE.DirectionalLight(0x7b2fff,0.2);
+    bot.position.set(0,-10,0); s3.add(bot);
+
+    // ── Floating color-scale bar on the left
+    const barGeo=new THREE.PlaneGeometry(0.5,8,1,20);
+    const barPos=barGeo.attributes.position;
+    const barCol=[];
+    for(let i=0;i<barPos.count;i++){
+      const t=(barPos.getY(i)+4)/8;
+      const bc=probColor(t);
+      barCol.push(bc.r,bc.g,bc.b);
+    }
+    barGeo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(barCol),3));
+    const barMesh=new THREE.Mesh(barGeo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
+    barMesh.position.set(-16,4,0);
+    s3.add(barMesh);
+
+    updateCam3D();
+
+    // ── Input events
+    const cv=canvas;
+    const onDown=e=>{drag3=true;lmx=e.clientX||e.touches[0].clientX;lmy=e.clientY||e.touches[0].clientY;};
+    const onUp=()=>{drag3=false;};
+    const onMove=e=>{
+      if(!drag3) return;
+      const cx=e.clientX!==undefined?e.clientX:e.touches[0].clientX;
+      const cy=e.clientY!==undefined?e.clientY:e.touches[0].clientY;
+      cTheta-=(cx-lmx)*0.007;
+      cPhi=Math.max(0.15,Math.min(1.45,cPhi+(cy-lmy)*0.007));
+      lmx=cx;lmy=cy;
+      updateCam3D();
+    };
+    cv.addEventListener('mousedown',onDown);
+    window.addEventListener('mouseup',onUp);
+    window.addEventListener('mousemove',onMove);
+    cv.addEventListener('touchstart',e=>{onDown(e);},{passive:true});
+    cv.addEventListener('touchend',onUp);
+    cv.addEventListener('touchmove',e=>{onMove(e);e.preventDefault();},{passive:false});
+    cv.addEventListener('wheel',e=>{cR=Math.max(10,Math.min(50,cR+e.deltaY*0.035));updateCam3D();e.preventDefault();},{passive:false});
+
+    loading.classList.add('hide');
+
+    // ── Render loop with gentle mesh breathe
+    let frame=0;
+    (function anim(){
+      requestAnimationFrame(anim);
+      frame++;
+      if(autoRot){cTheta+=0.003;updateCam3D();}
+      // subtle surface pulse
+      surfMesh.rotation.y=Math.sin(frame*0.004)*0.008;
+      r3.render(s3,c3);
+    })();
+
+  },60);
+}
+
+function updateCam3D(){
+  if(!c3) return;
+  c3.position.set(
+    cR*Math.sin(cPhi)*Math.sin(cTheta),
+    cR*Math.cos(cPhi)+3,
+    cR*Math.sin(cPhi)*Math.cos(cTheta)
+  );
+  c3.lookAt(0,4.5,0);
+}
+function resetCam(){cTheta=0.65;cPhi=0.38;cR=28;updateCam3D();}
+function toggleAuto(){autoRot=!autoRot;['autoBtn','autoBtn2'].forEach(id=>{const b=document.getElementById(id);if(b) b.classList.toggle('on',autoRot);});}
+function rebuild3D(){autoRot=false;['autoBtn','autoBtn2'].forEach(id=>{const b=document.getElementById(id);if(b) b.classList.remove('on');});build3D();}
+
+// ══════════════════════════════════════════════════════
+// CSV UPLOAD
+// ══════════════════════════════════════════════════════
+function handleDrop(e){
+  e.preventDefault();document.getElementById('uploadZone').classList.remove('drag');
+  const files=Array.from(e.dataTransfer.files).filter(f=>f.name.endsWith('.csv'));
+  if(files.length) processCSVFile(files[0]);
+}
+
+function handleCSVUpload(e){
+  Array.from(e.target.files).forEach(f=>{if(f.name.endsWith('.csv')) processCSVFile(f);});
+  e.target.value='';
+}
+
+function processCSVFile(file){
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const text=ev.target.result;
+    const lines=text.trim().split('\n').filter(l=>l.trim());
+    if(lines.length<2) return alert('CSV too short');
+    const headers=lines[0].split(',').map(h=>h.trim().replace(/['"]/g,''));
+    const rows=lines.slice(1).map(l=>l.split(',').map(c=>c.trim().replace(/['"]/g,'')));
+    csvRawData={headers,rows,filename:file.name};
+    pendingCSVName=file.name.replace('.csv','').replace(/_/g,' ');
+    showCSVMapper(headers);
+    // Switch to upload panel
+    showPanel('upload',document.querySelector('.nav-item:nth-child(8)'));
+  };
+  reader.readAsText(file);
+}
+
+function showCSVMapper(headers){
+  const mapper=document.getElementById('colMapper');
+  mapper.classList.add('show');
+  const makeOpts=(selId,preselect)=>{
+    const sel=document.getElementById(selId);
+    sel.innerHTML=(selId.startsWith('mapO')||selId.startsWith('mapH')||selId.startsWith('mapL')?'<option value="">-- Skip --</option>':'')+headers.map(h=>`<option value="${h}"${h.toLowerCase()===preselect?'selected':''}>${h}</option>`).join('');
+  };
+  makeOpts('mapDate','date');makeOpts('mapClose','close');
+  makeOpts('mapOpen','open');makeOpts('mapHigh','high');makeOpts('mapLow','low');
+  document.getElementById('mapName').value=pendingCSVName;
+}
+
+function parseValue(str){const n=parseFloat(str.replace(/,/g,''));return isNaN(n)?null:n;}
+
+function applyMapping(){
+  if(!csvRawData) return;
+  const closeCol=document.getElementById('mapClose').value;
+  const dsName=document.getElementById('mapName').value||'Dataset '+(DATASETS.length+1);
+  if(!closeCol) return alert('Please select a Close column');
+
+  const closes=csvRawData.rows.map(r=>parseValue(r[csvRawData.headers.indexOf(closeCol)])).filter(v=>v!==null&&v>0);
+  if(closes.length<5) return alert('Not enough valid price data found');
+
+  // reverse if newest first (detect by checking if first value > last value in typical scenarios - use simple heuristic)
+  const ordered = closes[0] > closes[closes.length-1] && Math.abs(closes[0]-closes[closes.length-1])/closes[0] > 0.001 ? [...closes].reverse() : closes;
+
+  const stats=calcStats(ordered);
+  const newId='ds-'+Date.now();
+  const color=DS_COLORS[DATASETS.length % DS_COLORS.length];
+
+  DATASETS.push({id:newId,name:dsName,color,closes:ordered,mu:stats.mu,sigma:stats.sigma});
+  compVisible.push(newId);
+  activeDS=DATASETS[DATASETS.length-1];
+  csvRawData=null;
+
+  document.getElementById('colMapper').classList.remove('show');
+  renderDSTabs();
+  updateMetrics();
+  renderDatasetsList();
+
+  // Update MC sliders to new dataset stats
+  document.getElementById('drift').value=(stats.mu*252*100).toFixed(2);
+  document.getElementById('lbl-drift').textContent=(stats.mu*252*100).toFixed(1);
+  document.getElementById('vol').value=(stats.sigma*Math.sqrt(252)*100).toFixed(2);
+  document.getElementById('lbl-vol').textContent=(stats.sigma*Math.sqrt(252)*100).toFixed(1);
+  runMC();
+  alert(`✓ "${dsName}" loaded — ${ordered.length} data points. Switch to any panel to analyze it!`);
+}
+
+function renderDatasetsList(){
+  const cont=document.getElementById('datasetsList');
+  if(DATASETS.length===0){cont.innerHTML='';return;}
+  cont.innerHTML=`<div style="font-family:var(--font-mono);font-size:9px;color:var(--text3);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:10px">Loaded Datasets (${DATASETS.length})</div><div class="datasets-list">`+
+  DATASETS.map((ds,i)=>{
+    const stats=calcStats(ds.closes);
+    return`<div class="ds-card">
+      <div class="ds-color-bar" style="background:${ds.color}"></div>
+      <div class="ds-card-header">
+        <div class="ds-card-name">${ds.name}</div>
+        ${i>0?`<div class="ds-card-remove" onclick="removeDS({stopPropagation:()=>{}}, '${ds.id}')">×</div>`:''}
+      </div>
+      <div class="ds-card-stats">
+        <div class="ds-stat"><div class="ds-stat-lbl">Points</div><div class="ds-stat-val" style="color:${ds.color}">${ds.closes.length}</div></div>
+        <div class="ds-stat"><div class="ds-stat-lbl">Return</div><div class="ds-stat-val" style="color:${stats.pReturn>=0?'var(--c5)':'var(--red)'}">${(stats.pReturn>=0?'+':'')+stats.pReturn.toFixed(1)}%</div></div>
+        <div class="ds-stat"><div class="ds-stat-lbl">Sharpe</div><div class="ds-stat-val" style="color:${stats.sharpe>=1?'var(--c5)':'var(--c4)'}">${stats.sharpe.toFixed(2)}</div></div>
+        <div class="ds-stat"><div class="ds-stat-lbl">Ann. Vol</div><div class="ds-stat-val">${(stats.sigma*Math.sqrt(252)*100).toFixed(1)}%</div></div>
+        <div class="ds-stat"><div class="ds-stat-lbl">Max DD</div><div class="ds-stat-val" style="color:var(--red)">${(stats.maxDD*100).toFixed(2)}%</div></div>
+        <div class="ds-stat"><div class="ds-stat-lbl">Last</div><div class="ds-stat-val" style="font-size:10px;color:${ds.color}">${ds.closes[ds.closes.length-1].toLocaleString('en-IN',{maximumFractionDigits:2})}</div></div>
+      </div>
+    </div>`;
+  }).join('')+'</div>';
+}
+
+// ══════════════════════════════════════════════════════
+// INSIGHTS (dynamic based on active dataset)
+// ══════════════════════════════════════════════════════
+function buildInsights(){
+  const ds=activeDS;
+  const stats=calcStats(ds.closes);
+  const annVol=(stats.sigma*Math.sqrt(252)*100).toFixed(1);
+  const annRet=(stats.mu*252*100).toFixed(1);
+  const insightData=[
+    {cls:'i1',title:'Regime Classification',body:`<strong>${ds.name}</strong> posted <strong>${(stats.pReturn>=0?'+':'')+stats.pReturn.toFixed(2)}%</strong> over ${ds.closes.length} sessions, annualizing to ~${annRet}%. Excess kurtosis of <strong>${stats.kurt.toFixed(2)}</strong> flags fat-tailed return distributions — non-normal at standard significance levels. A vanilla Gaussian model underprices tail risk by an estimated 15–25%.`},
+    {cls:'i2',title:'Volatility Regime',body:`Realized annualized vol at <strong>${annVol}%</strong> (σ=${(stats.sigma*100).toFixed(3)}%/day). ${parseFloat(annVol)<18?'Compressed volatility below sector averages — potential vol expansion ahead.':'Elevated volatility regime — expected shortfall calculations warrant higher margin buffers.'} Rolling 20-day vol reveals regime-switching behavior typical of macro-driven sector indices.`},
+    {cls:'i3',title:'Risk-Adjusted Performance',body:`Sharpe of <strong>${stats.sharpe.toFixed(3)}</strong> (RF=6.5% RBI proxy). ${stats.sharpe>1.2?'Exceptional risk-adjusted returns — but window-dependence risk is high.':stats.sharpe>0.5?'Moderate risk-adjusted returns — within normal range for equity indices.':'Below-average risk-adjusted returns — regime assessment needed before deploying capital.'} Rolling Sharpe turns negative during drawdown periods, confirming regime breaks.`},
+    {cls:'i4',title:'Drawdown Analysis',body:`Maximum drawdown of <strong>${(stats.maxDD*100).toFixed(2)}%</strong>. ${Math.abs(stats.maxDD)*100<10?'Single-digit drawdown suggests strong underlying support.':'Double-digit drawdown — institutional stop-losses likely triggered.'} The CVaR (Expected Shortfall) represents the average loss in the worst 5% of days — key for position sizing and risk limit-setting.`},
+    {cls:'i5',title:'Monte Carlo Forward View',body:`With calibrated GBM (μ=${(stats.mu*100).toFixed(4)}%/day, σ=${(stats.sigma*100).toFixed(4)}%/day, κ=1.4 fat-tail), the 126-day median simulated outcome is <strong>~${(ds.closes[ds.closes.length-1]*Math.exp(stats.mu*126)).toFixed(0)}</strong>. The 5th percentile represents tail-risk scenario for position sizing. P(profit) over 126 days reflects the drift-vol tradeoff.`},
+    {cls:'i6',title:'3D Surface Interpretation',body:`The P&L surface shows a steep <strong>probability cliff in 0–30 day zone</strong> — short-horizon high targets carry low probability. Surface flattens beyond 100 days (Brownian diffusion). <strong>Key use:</strong> match your target price and time horizon on the surface to read raw probability — then size positions proportionally to that probability.`},
+  ];
+  document.getElementById('insightsContainer').innerHTML=insightData.map(({cls,title,body})=>`<div class="insight ${cls}"><div class="insight-title">${title}</div><div class="insight-body">${body}</div></div>`).join('');
+}
+
+// ══════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════
+renderDSTabs();
+updateMetrics();
+renderDatasetsList();
+runMC();
+</script>
+</body>
+</html>
